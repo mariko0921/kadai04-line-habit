@@ -15,7 +15,9 @@ const LABELS = {
     progress: "たっせいりつ",
     button: "できた！",
     doneMark: "✅ できた",
-    displayText: title => `「${title}」できた！`
+    displayText: title => `「${title}」できた！`,
+    // Webhook でボタンを受け取ったときの返信（STEP 2）
+    received: task => `${task.emoji}「${task.title}」できたね！うけとったよ✨`
 };
 
 // 達成率（minRate 以上）に合わせた前向きなひとこと。上から順に判定します。

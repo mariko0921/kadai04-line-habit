@@ -16,6 +16,12 @@ LINE Messaging API を使って、習慣化のためのメッセージを LINE �
 | `js/lib/progress.js` | 達成率を計算する |
 | `js/lib/date.js` | 日本時間（Asia/Tokyo）の日付を扱う |
 | `js/data/sample-tasks.js` | 表示確認用のサンプルタスク（タスクを変えるときはここ） |
+| `js/webhook/server.js` | Webhook を受け取るサーバー（STEP 2） |
+| `js/webhook/verify-signature.js` | Webhook の署名検証 |
+| `js/webhook/handle-event.js` | 「できた！」ボタンのイベント処理 |
+| `js/lib/line-client.js` | LINE への返信（reply） |
+| `js/lib/processed-events.js` | 同じイベントの重複処理を防ぐ |
+| `js/test/webhook.test.js` | Webhook の自動テスト |
 | `index.html` | 画面用（現時点では未使用） |
 | `.env.example` | 環境変数のサンプル（実際の値は入っていません） |
 
@@ -32,6 +38,8 @@ LINE Messaging API を使って、習慣化のためのメッセージを LINE �
 | --- | --- |
 | `LINE_TOKEN` | チャネルアクセストークン |
 | `LINE_USER_ID` | 送信先のユーザーID |
+| `LINE_CHANNEL_SECRET` | チャネルシークレット（Webhook の署名検証に使用） |
+| `PORT` | Webhook サーバーのポート番号（省略時 3000） |
 
 1. サンプルをコピーして `.env` を作成します。
 
@@ -67,3 +75,18 @@ node --env-file=.env js/send-flex.js --send
 ```
 
 表示されたJSONの `contents` 部分を [Flex Message Simulator](https://developers.line.biz/flex-simulator/) に貼ると、見た目をブラウザで確認できます。
+
+## STEP 2：Webhook（「できた！」ボタンを受け取る）
+
+```bash
+# 自動テスト（LINEとは通信しない）
+node --test js/test/
+
+# サーバー起動（返信は送らず画面に表示するだけ）
+node --env-file=.env js/webhook/server.js --dry-run
+
+# サーバー起動（LINEに返信する。返信は無料通数を消費しない）
+node --env-file=.env js/webhook/server.js
+```
+
+止めるときは `Ctrl + C`。受け取るURLは `http://localhost:3000/webhook` です。
