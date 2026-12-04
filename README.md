@@ -10,6 +10,12 @@ LINE Messaging API を使って、習慣化のためのメッセージを LINE �
 | --- | --- |
 | `js/script.js` | GET通信で LINE のプロフィール情報を取得する |
 | `js/send.js` | POST通信で LINE にメッセージを送信する |
+| `js/send-flex.js` | 「今日のタスク」Flex Message を表示・検証・送信する（STEP 1） |
+| `js/lib/flex-message.js` | Flex Message のJSONを組み立てる |
+| `js/config/theme.js` | 色・文言・声かけの設定（デザインを変えるときはここ） |
+| `js/lib/progress.js` | 達成率を計算する |
+| `js/lib/date.js` | 日本時間（Asia/Tokyo）の日付を扱う |
+| `js/data/sample-tasks.js` | 表示確認用のサンプルタスク（タスクを変えるときはここ） |
 | `index.html` | 画面用（現時点では未使用） |
 | `.env.example` | 環境変数のサンプル（実際の値は入っていません） |
 
@@ -46,3 +52,18 @@ node --env-file=.env js/script.js
 # メッセージを送信（POST）※実際に LINE にメッセージが届きます
 node --env-file=.env js/send.js
 ```
+
+## STEP 1：今日のタスク（Flex Message）
+
+```bash
+# JSONを表示するだけ（通信しない）
+node js/send-flex.js
+
+# LINEに形式チェックだけしてもらう（送信されない・通数も消費しない）
+node --env-file=.env js/send-flex.js --validate
+
+# 実際に送信する（無料メッセージ通数を1通使う）
+node --env-file=.env js/send-flex.js --send
+```
+
+表示されたJSONの `contents` 部分を [Flex Message Simulator](https://developers.line.biz/flex-simulator/) に貼ると、見た目をブラウザで確認できます。

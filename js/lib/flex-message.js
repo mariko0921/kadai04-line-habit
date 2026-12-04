@@ -1,0 +1,166 @@
+// 「今日のタスク」Flex Message を組み立てる
+// LINEに送るJSON（メッセージの設計図）を作るだけで、送信はしません。
+// 色や文言は ../config/theme.js、タスク内容は ../data/ で変更できます。
+
+const { calcProgress } = require("./progress");
+const { COLORS, LABELS, CHEER_MESSAGES } = require("../config/theme");
+
+// 達成率に合わせた、前向きなひとこと
+function cheerMessage(rate) {
+    return CHEER_MESSAGES.find(m => rate >= m.minRate).text;
+}
+
+// postback の data（ボタンが押されたときにWebhookへ届く文字列）
+// 例: "action=done&taskId=task_teeth&date=2026-12-04"
+function buildPostbackData(taskId, dateKey) {
+    return new URLSearchParams({ action: "done", taskId, date: dateKey }).toString();
+}
+
+// 達成率のバー
+function progressBar(rate) {
+    const bar = {
+        type: "box",
+        layout: "vertical",
+        backgroundColor: COLORS.gray,
+        height: "8px",
+        cornerRadius: "4px",
+        margin: "sm",
+        contents: [
+            {
+                type: "box",
+                layout: "vertical",
+                backgroundColor: COLORS.main,
+                width: `${rate}%`,
+                height: "8px",
+                cornerRadius: "4px",
+                contents: [{ type: "filler" }]
+            }
+        ]
+    };
+    return bar;
+}
+
+// タスク1行分（未完了なら「できた！」ボタン、完了なら ✅ 表示）
+function taskRow(task, dateKey) {
+    const right = task.done
+        ? {
+            type: "text",
+            text: LABELS.doneMark,
+            size: "sm",
+            color: COLORS.main,
+            weight: "bold",
+            align: "end",
+            gravity: "center",
+            flex: 2
+        }
+        : {
+            type: "button",
+            style: "primary",
+            color: COLORS.main,
+            height: "sm",
+            flex: 2,
+            action: {
+                type: "postback",
+                label: LABELS.button,
+                data: buildPostbackData(task.taskId, dateKey),
+                displayText: LABELS.displayText(task.title)
+            }
+        };
+
+    return {
+        type: "box",
+        layout: "horizontal",
+        spacing: "md",
+        paddingTop: "sm",
+        paddingBottom: "sm",
+        contents: [
+            {
+                type: "text",
+                text: `${task.emoji} ${task.title}`,
+                size: "md",
+                color: task.done ? COLORS.subText : COLORS.text,
+                decoration: task.done ? "line-through" : "none",
+                gravity: "center",
+                wrap: true,
+                flex: 4
+            },
+            right
+        ]
+    };
+}
+
+// Flex Message 全体
+// child: { name }, tasks: [{ taskId, emoji, title, done }], dateKey: "2026-12-04", dateLabel: "12月4日(木)"
+function buildTodayTasksMessage({ child, tasks, dateKey, dateLabel }) {
+    const { total, done, rate } = calcProgress(tasks);
+
+    return {
+        type: "flex",
+        // 通知やトーク一覧に表示される文字（Flexを表示できない環境でも使われる）
+        altText: LABELS.altText(child.name, done, total),
+        contents: {
+            type: "bubble",
+            header: {
+                type: "box",
+                layout: "vertical",
+                backgroundColor: COLORS.light,
+                contents: [
+                    { type: "text", text: dateLabel, size: "xs", color: COLORS.subText },
+                    {
+                        type: "text",
+                        text: LABELS.title(child.name),
+                        size: "lg",
+                        weight: "bold",
+                        color: COLORS.text,
+                        wrap: true
+                    }
+                ]
+            },
+            body: {
+                type: "box",
+                layout: "vertical",
+                contents: [
+                    {
+                        type: "box",
+                        layout: "horizontal",
+                        contents: [
+                            { type: "text", text: LABELS.progress, size: "sm", color: COLORS.subText },
+                            {
+                                type: "text",
+                                text: `${rate}%（${done}/${total}）`,
+                                size: "sm",
+                                weight: "bold",
+                                color: COLORS.main,
+                                align: "end"
+                            }
+                        ]
+                    },
+                    progressBar(rate),
+                    { type: "separator", margin: "lg" },
+                    {
+                        type: "box",
+                        layout: "vertical",
+                        margin: "md",
+                        contents: tasks.map(task => taskRow(task, dateKey))
+                    }
+                ]
+            },
+            footer: {
+                type: "box",
+                layout: "vertical",
+                contents: [
+                    {
+                        type: "text",
+                        text: cheerMessage(rate),
+                        size: "sm",
+                        color: COLORS.text,
+                        align: "center",
+                        wrap: true
+                    }
+                ]
+            }
+        }
+    };
+}
+
+module.exports = { buildTodayTasksMessage, buildPostbackData, cheerMessage };
