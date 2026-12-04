@@ -23,4 +23,16 @@ function todayLabel(date = new Date()) {
     }).format(date);
 }
 
-module.exports = { todayKey, todayLabel };
+// "2026-12-04" の n 日後（マイナスなら n 日前）を "YYYY-MM-DD" で返す
+function addDays(dateKey, days) {
+    const date = new Date(`${dateKey}T00:00:00Z`); // 日付だけを扱うので UTC で計算（ずれない）
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+}
+
+// 日本時間の「きのう」
+function yesterdayKey(date = new Date()) {
+    return addDays(todayKey(date), -1);
+}
+
+module.exports = { todayKey, todayLabel, addDays, yesterdayKey };

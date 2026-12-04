@@ -16,8 +16,16 @@ const LABELS = {
     button: "できた！",
     doneMark: "✅ できた",
     displayText: title => `「${title}」できた！`,
-    // Webhook でボタンを受け取ったときの返信（STEP 2）
-    received: task => `${task.emoji}「${task.title}」できたね！うけとったよ✨`
+    // 「できた！」ボタンを受け取ったときの返信（STEP 3）
+    reply: {
+        recorded: task => `${task.emoji}「${task.title}」できたね！うけとったよ✨`,
+        recordedYesterday: task => `${task.emoji}きのうの「${task.title}」も きろくしたよ👍`,
+        alreadyDone: task => `${task.emoji}「${task.title}」は もう きろくしてあるよ👍`,
+        progress: (dayName, done, total, rate) => `${dayName}の たっせいりつ：${done}/${total}（${rate}%）`,
+        dayNames: { today: "きょう", yesterday: "きのう" },
+        // きのうより前・未来の日付のボタン（記録はしない）
+        outOfRange: "このボタンは すこし まえの ものみたい。きょうのタスクを みてみよう🌱"
+    }
 };
 
 // 達成率（minRate 以上）に合わせた前向きなひとこと。上から順に判定します。

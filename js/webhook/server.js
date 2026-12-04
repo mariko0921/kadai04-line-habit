@@ -1,4 +1,4 @@
-// STEP 2：Webhook を受け取るサーバー
+// Webhook を受け取るサーバー（STEP 2・STEP 3）
 //
 // 起動方法
 //   node --env-file=.env js/webhook/server.js            → 本番と同じ動き（LINEに返信する）
@@ -10,11 +10,18 @@ const http = require("node:http");
 const { verifySignature } = require("./verify-signature");
 const { handleEvent } = require("./handle-event");
 const { createProcessedEvents } = require("../lib/processed-events");
+const { createRecords } = require("../lib/records");
 const { replyMessage } = require("../lib/line-client");
 
 const MAX_BODY_BYTES = 1024 * 1024; // 1MB を超える本文は受け付けない
 
-function createWebhookServer({ channelSecret, reply, processedEvents = createProcessedEvents() }) {
+function createWebhookServer({
+    channelSecret,
+    reply,
+    processedEvents = createProcessedEvents(),
+    records = createRecords(),
+    now // 省略時は現在時刻（テストでは日付を固定する）
+}) {
     return http.createServer((req, res) => {
         // POST /webhook 以外は「見つからない」
         if (req.method !== "POST" || req.url !== "/webhook") {
@@ -61,7 +68,7 @@ function createWebhookServer({ channelSecret, reply, processedEvents = createPro
             // 処理が終わってから 200 を返す（Cloud Functions に移行してもそのまま使える順番）
             for (const event of body.events ?? []) {
                 try {
-                    await handleEvent(event, { reply, processedEvents });
+                    await handleEvent(event, { reply, processedEvents, records, now });
                 } catch (error) {
                     console.error("[webhook] イベントの処理でエラー:", error.message);
                 }

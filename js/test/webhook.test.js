@@ -20,7 +20,8 @@ let url;
 before(async () => {
     server = createWebhookServer({
         channelSecret: TEST_SECRET,
-        reply: async (replyToken, messages) => replies.push({ replyToken, messages })
+        reply: async (replyToken, messages) => replies.push({ replyToken, messages }),
+        now: () => new Date("2026-12-04T03:00:00Z") // 日本時間 2026-12-04 12:00 に固定（いつ実行しても同じ結果）
     });
     await new Promise(resolve => server.listen(0, "127.0.0.1", resolve)); // 0 = 空いているポートを自動で使う
     url = `http://127.0.0.1:${server.address().port}/webhook`;

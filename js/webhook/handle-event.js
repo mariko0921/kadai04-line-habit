@@ -3,11 +3,15 @@
 // 「できた！」ボタン（postback）が押されたら、
 //   ① 重複していないか確認
 //   ② LINEユーザーID・タスクID・日付を取り出す
-//   ③ 「うけとったよ」と返信する
-// STEP 3 で、ここに「完了を記録して達成率を返信する」処理を追加します。
+//   ③ 日付を確認（きょう・きのうの分だけ記録する）
+//   ④ 完了を記録（同じタスクは何回押しても1件だけ）
+//   ⑤ 最新の達成率を計算して返信する
 
-const { sampleTasks } = require("../data/sample-tasks");
+const { sampleChild, sampleTasks } = require("../data/sample-tasks");
 const { LABELS } = require("../config/theme");
+const { todayKey, yesterdayKey } = require("../lib/date");
+const { calcProgress } = require("../lib/progress");
+const { cheerMessage } = require("../lib/flex-message");
 
 // postback の data として受け付ける形（想定外の値は処理しない）
 const TASK_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -32,13 +36,42 @@ function maskUserId(userId) {
     return userId ? userId.slice(0, 5) + "…" : "(なし)";
 }
 
-// STEP 4 で Firebase から子どもごとのタスクを探す処理に差し替えます
-function findSampleTask(taskId) {
-    return sampleTasks.find(task => task.taskId === taskId);
+// STEP 4 で Firebase から探す処理に差し替えます。
+// そのときに「この LINE ユーザーが本人（または許可された保護者）か」もサーバー側で確認します。
+function findSampleChild(userId) {
+    return sampleChild;
+}
+function listSampleTasks(childId) {
+    return sampleTasks;
 }
 
-// deps.reply：返信する関数、deps.processedEvents：重複チェック、deps.findTask：タスク検索
-async function handleEvent(event, { reply, processedEvents, findTask = findSampleTask }) {
+// 返信文を作る（文言は js/config/theme.js で変更できます）
+function buildReplyText({ task, isNew, dayType, progress }) {
+    const text = LABELS.reply;
+    let headline;
+    if (!isNew) headline = text.alreadyDone(task);
+    else if (dayType === "yesterday") headline = text.recordedYesterday(task);
+    else headline = text.recorded(task);
+
+    const lines = [
+        headline,
+        text.progress(text.dayNames[dayType], progress.done, progress.total, progress.rate)
+    ];
+    // 前向きなひとことは「きょう」の分だけ
+    if (dayType === "today") lines.push(cheerMessage(progress.rate));
+    return lines.join("\n");
+}
+
+// deps.reply：返信する関数、deps.processedEvents：重複チェック、deps.records：完了記録
+// deps.now：現在時刻（テストで日付を固定するため差し替えられるようにしている）
+async function handleEvent(event, {
+    reply,
+    processedEvents,
+    records,
+    findChild = findSampleChild,
+    listTasks = listSampleTasks,
+    now = () => new Date()
+}) {
     // ① 重複チェック（再送された同じイベントは処理しない）
     const eventId = event.webhookEventId;
     if (eventId && !(await processedEvents.markIfNew(eventId))) {
@@ -60,18 +93,51 @@ async function handleEvent(event, { reply, processedEvents, findTask = findSampl
         return { status: "invalid" };
     }
 
-    const task = findTask(parsed.taskId);
+    const child = findChild(userId);
+    if (!child) {
+        console.warn(`[webhook] 登録されていないユーザーのため無視しました: ${maskUserId(userId)}`);
+        return { status: "unknown-user" };
+    }
+
+    const tasks = listTasks(child.childId);
+    const task = tasks.find(t => t.taskId === parsed.taskId);
     if (!task) {
         console.warn(`[webhook] 存在しないタスクのため無視しました: ${parsed.taskId}`);
         return { status: "unknown-task" };
     }
 
-    console.log(`[webhook] できた！ user=${maskUserId(userId)} task=${parsed.taskId} date=${parsed.date}`);
+    // ③ 日付の確認：きょう・きのうの分だけ記録する（古いボタン・未来の日付は記録しない）
+    const current = now();
+    let dayType;
+    if (parsed.date === todayKey(current)) dayType = "today";
+    else if (parsed.date === yesterdayKey(current)) dayType = "yesterday";
+    else {
+        console.log(`[webhook] 記録の対象外の日付: user=${maskUserId(userId)} task=${parsed.taskId} date=${parsed.date}`);
+        await reply(event.replyToken, [{ type: "text", text: LABELS.reply.outOfRange }]);
+        return { status: "out-of-range" };
+    }
 
-    // ③ 返信（無料）
-    await reply(event.replyToken, [{ type: "text", text: LABELS.received(task) }]);
+    // ④ 完了を記録（すでに記録済みなら isNew = false）
+    const isNew = await records.markDone({
+        childId: child.childId,
+        date: parsed.date,
+        taskId: parsed.taskId,
+        doneAt: current.toISOString()
+    });
 
-    return { status: "accepted", userId, taskId: parsed.taskId, date: parsed.date };
+    // ⑤ その日の最新の達成率を計算
+    const doneIds = await records.getDoneTaskIds({ childId: child.childId, date: parsed.date });
+    const progress = calcProgress(tasks.map(t => ({ done: doneIds.has(t.taskId) })));
+
+    console.log(
+        `[webhook] できた！ user=${maskUserId(userId)} task=${parsed.taskId} date=${parsed.date}` +
+        ` ${isNew ? "記録しました" : "記録済み"} ${progress.done}/${progress.total}`
+    );
+
+    // 返信（無料）
+    await reply(event.replyToken, [{ type: "text", text: buildReplyText({ task, isNew, dayType, progress }) }]);
+
+    return { status: isNew ? "recorded" : "already-done", childId: child.childId, taskId: parsed.taskId, date: parsed.date, progress };
 }
 
 module.exports = { handleEvent, parsePostbackData, maskUserId };
