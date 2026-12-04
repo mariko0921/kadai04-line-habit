@@ -1,0 +1,24 @@
+{
+  "name": "kadai04-line-habit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "やると決めたら「やる！」Everyday",
+  "scripts": {
+    "test": "node --test js/test/"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mariko0921/kadai04-line-habit.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/mariko0921/kadai04-line-habit/issues"
+  },
+  "homepage": "https://github.com/mariko0921/kadai04-line-habit#readme",
+  "dependencies": {
+    "firebase-admin": "^14.5.1"
+  }
+}

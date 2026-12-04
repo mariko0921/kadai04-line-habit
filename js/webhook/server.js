@@ -3,6 +3,7 @@
 // 起動方法
 //   node --env-file=.env js/webhook/server.js            → 本番と同じ動き（LINEに返信する）
 //   node --env-file=.env js/webhook/server.js --dry-run  → 返信を送らず、画面に表示するだけ
+//   node --env-file=.env js/webhook/server.js --memory   → Firebase を使わず、メモリに記録する（STEP 3 と同じ）
 //
 // 受け取る URL：POST http://localhost:3000/webhook
 
@@ -20,6 +21,8 @@ function createWebhookServer({
     reply,
     processedEvents = createProcessedEvents(),
     records = createRecords(),
+    findChild,  // 省略時はサンプルデータ
+    listTasks,  // 省略時はサンプルデータ
     now // 省略時は現在時刻（テストでは日付を固定する）
 }) {
     return http.createServer((req, res) => {
@@ -68,7 +71,7 @@ function createWebhookServer({
             // 処理が終わってから 200 を返す（Cloud Functions に移行してもそのまま使える順番）
             for (const event of body.events ?? []) {
                 try {
-                    await handleEvent(event, { reply, processedEvents, records, now });
+                    await handleEvent(event, { reply, processedEvents, records, findChild, listTasks, now });
                 } catch (error) {
                     console.error("[webhook] イベントの処理でエラー:", error.message);
                 }
@@ -101,9 +104,26 @@ if (require.main === module) {
 
     const port = Number(process.env.PORT) || 3000;
 
+    // データの保存先：Firebase が設定されていれば Firebase、--memory を付けたらメモリ（再起動で消える）
+    const useFirebase = !process.argv.includes("--memory") && Boolean(process.env.FIREBASE_DATABASE_URL);
+    let stores = {};
+    if (useFirebase) {
+        const { getDb } = require("../firebase/admin");
+        const store = require("../firebase/store");
+        const db = getDb();
+        const directory = store.createFirebaseDirectory(db);
+        stores = {
+            records: store.createFirebaseRecords(db),
+            processedEvents: store.createFirebaseProcessedEvents(db),
+            findChild: directory.findChild,
+            listTasks: directory.listTasks
+        };
+    }
+
     // 127.0.0.1：このPCの中からだけ接続できるようにする（同じWi-Fiの他の端末からは見えない）
-    createWebhookServer({ channelSecret, reply }).listen(port, "127.0.0.1", () => {
+    createWebhookServer({ channelSecret, reply, ...stores }).listen(port, "127.0.0.1", () => {
         console.log(`Webhookサーバーを起動しました: http://localhost:${port}/webhook`);
+        console.log(`データの保存先: ${useFirebase ? "Firebase" : "メモリ（再起動すると消えます）"}`);
         if (dryRun) console.log("（dry-run モード：LINEへの返信は送信しません）");
         console.log("止めるときは Ctrl + C");
     });

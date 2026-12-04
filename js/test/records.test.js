@@ -46,7 +46,7 @@ test("1つ目を押すと記録され、達成率 1/4 を返信する", async ()
     assert.equal(result.status, "recorded");
     assert.deepEqual(result.progress, { total: 4, done: 1, rate: 25 });
     assert.match(replies[0], /しゅくだい」できたね/);
-    assert.match(replies[0], /きょうの たっせいりつ：1\/4（25%）/);
+    assert.match(replies[0], /今日の達成率：1\/4（25%）/);
 });
 
 test("同じタスクを何回押しても、記録は1件だけ（重複カウントしない）", async () => {
@@ -55,22 +55,22 @@ test("同じタスクを何回押しても、記録は1件だけ（重複カウ�
     const third = await press("task_homework");
     assert.equal(second.status, "already-done");
     assert.equal(third.progress.done, 1);
-    assert.match(replies[1], /もう きろくしてあるよ/);
+    assert.match(replies[1], /もう記録してあるよ/);
 });
 
 test("ぜんぶ押すと 100% になり、お祝いのひとことが付く", async () => {
     for (const id of ["task_teeth", "task_homework", "task_reading"]) await press(id);
     const last = await press("task_prepare");
     assert.deepEqual(last.progress, { total: 4, done: 4, rate: 100 });
-    assert.match(replies.at(-1), /ぜんぶできたね/);
+    assert.match(replies.at(-1), /全部できたね/);
 });
 
 test("きのうのボタンは「きのうの分」として記録され、きょうの達成率には入らない", async () => {
     const result = await press("task_reading", YESTERDAY);
     assert.equal(result.status, "recorded");
     assert.equal(result.date, YESTERDAY);
-    assert.match(replies[0], /きのうの「本を10分よむ」も きろくしたよ/);
-    assert.match(replies[0], /きのうの たっせいりつ：1\/4/);
+    assert.match(replies[0], /昨日の「本を10分よむ」も記録したよ/);
+    assert.match(replies[0], /昨日の達成率：1\/4/);
 
     const today = await press("task_homework", TODAY);
     assert.equal(today.progress.done, 1); // きのうの分は数えない

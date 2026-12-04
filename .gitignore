@@ -21,3 +21,6 @@ Thumbs.db
 
 # Claude Code 用の引き継ぎメモ（ローカルのみ）
 CLAUDE.md
+
+# 実際に使うタスク（学校名など家庭が特定される内容を含むため非公開）
+js/data/tasks.local.js

@@ -10,30 +10,32 @@ const COLORS = {
 };
 
 const LABELS = {
-    title: name => `${name}さんの きょうのタスク`,
-    altText: (name, done, total) => `${name}さんの きょうのタスク（${done}/${total} できた）`,
-    progress: "たっせいりつ",
+    // name には呼び方まで含める（例：「はなこちゃん」「たろうくん」）
+    title: name => `${name}の今日のタスク`,
+    altText: (name, done, total) => `${name}の今日のタスク（${done}/${total} できた）`,
+    progress: "達成率",
+    category: name => `＜${name}＞`,
     button: "できた！",
     doneMark: "✅ できた",
     displayText: title => `「${title}」できた！`,
     // 「できた！」ボタンを受け取ったときの返信（STEP 3）
     reply: {
-        recorded: task => `${task.emoji}「${task.title}」できたね！うけとったよ✨`,
-        recordedYesterday: task => `${task.emoji}きのうの「${task.title}」も きろくしたよ👍`,
-        alreadyDone: task => `${task.emoji}「${task.title}」は もう きろくしてあるよ👍`,
-        progress: (dayName, done, total, rate) => `${dayName}の たっせいりつ：${done}/${total}（${rate}%）`,
-        dayNames: { today: "きょう", yesterday: "きのう" },
+        recorded: task => `${task.emoji}「${task.title}」できたね！受け取ったよ✨`,
+        recordedYesterday: task => `${task.emoji}昨日の「${task.title}」も記録したよ👍`,
+        alreadyDone: task => `${task.emoji}「${task.title}」はもう記録してあるよ👍`,
+        progress: (dayName, done, total, rate) => `${dayName}の達成率：${done}/${total}（${rate}%）`,
+        dayNames: { today: "今日", yesterday: "昨日" },
         // きのうより前・未来の日付のボタン（記録はしない）
-        outOfRange: "このボタンは すこし まえの ものみたい。きょうのタスクを みてみよう🌱"
+        outOfRange: "このボタンは少し前のものみたい。今日のタスクを見てみよう🌱"
     }
 };
 
 // 達成率（minRate 以上）に合わせた前向きなひとこと。上から順に判定します。
 const CHEER_MESSAGES = [
-    { minRate: 100, text: "ぜんぶできたね！すごい！🎉" },
-    { minRate: 50, text: "はんぶん こえたよ！いいかんじ✨" },
-    { minRate: 1, text: "いいスタート！じぶんのペースでね😊" },
-    { minRate: 0, text: "きょうも できることから やってみよう🌱" }
+    { minRate: 100, text: "全部できたね！すごい！🎉" },
+    { minRate: 50, text: "半分こえたよ！いい感じ✨" },
+    { minRate: 1, text: "いいスタート！自分のペースでね😊" },
+    { minRate: 0, text: "今日もできることからやってみよう🌱" }
 ];
 
 module.exports = { COLORS, LABELS, CHEER_MESSAGES };

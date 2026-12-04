@@ -89,8 +89,34 @@ function taskRow(task, dateKey) {
     };
 }
 
+// 分類の見出し（「生活」「勉強」など）
+function categoryHeader(category, isFirst) {
+    return {
+        type: "text",
+        text: LABELS.category(category),
+        size: "sm",
+        weight: "bold",
+        color: COLORS.main,
+        margin: isFirst ? "none" : "lg"
+    };
+}
+
+// タスクの行を並べる。分類が変わるところに見出しを入れる（分類がなければ見出しなし）
+function taskRows(tasks, dateKey) {
+    const rows = [];
+    let current;
+    for (const task of tasks) {
+        if (task.category && task.category !== current) {
+            rows.push(categoryHeader(task.category, rows.length === 0));
+            current = task.category;
+        }
+        rows.push(taskRow(task, dateKey));
+    }
+    return rows;
+}
+
 // Flex Message 全体
-// child: { name }, tasks: [{ taskId, emoji, title, done }], dateKey: "2026-12-04", dateLabel: "12月4日(木)"
+// child: { name }, tasks: [{ taskId, category, emoji, title, done }], dateKey: "2026-12-04", dateLabel: "12月4日(木)"
 function buildTodayTasksMessage({ child, tasks, dateKey, dateLabel }) {
     const { total, done, rate } = calcProgress(tasks);
 
@@ -141,7 +167,7 @@ function buildTodayTasksMessage({ child, tasks, dateKey, dateLabel }) {
                         type: "box",
                         layout: "vertical",
                         margin: "md",
-                        contents: tasks.map(task => taskRow(task, dateKey))
+                        contents: taskRows(tasks, dateKey)
                     }
                 ]
             },

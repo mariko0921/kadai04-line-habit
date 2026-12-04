@@ -36,8 +36,8 @@ function maskUserId(userId) {
     return userId ? userId.slice(0, 5) + "…" : "(なし)";
 }
 
-// STEP 4 で Firebase から探す処理に差し替えます。
-// そのときに「この LINE ユーザーが本人（または許可された保護者）か」もサーバー側で確認します。
+// サンプルデータ版（自動テスト・Firebase 未設定のとき用）。
+// Firebase 版は js/firebase/store.js（LINE ユーザーIDから登録済みの子どもを探す）。
 function findSampleChild(userId) {
     return sampleChild;
 }
@@ -63,6 +63,7 @@ function buildReplyText({ task, isNew, dayType, progress }) {
 }
 
 // deps.reply：返信する関数、deps.processedEvents：重複チェック、deps.records：完了記録
+// deps.findChild / deps.listTasks：子ども・タスクの検索（Firebase 版に差し替え可能）
 // deps.now：現在時刻（テストで日付を固定するため差し替えられるようにしている）
 async function handleEvent(event, {
     reply,
@@ -93,13 +94,13 @@ async function handleEvent(event, {
         return { status: "invalid" };
     }
 
-    const child = findChild(userId);
+    const child = await findChild(userId);
     if (!child) {
         console.warn(`[webhook] 登録されていないユーザーのため無視しました: ${maskUserId(userId)}`);
         return { status: "unknown-user" };
     }
 
-    const tasks = listTasks(child.childId);
+    const tasks = await listTasks(child.childId);
     const task = tasks.find(t => t.taskId === parsed.taskId);
     if (!task) {
         console.warn(`[webhook] 存在しないタスクのため無視しました: ${parsed.taskId}`);
