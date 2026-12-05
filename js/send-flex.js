@@ -13,19 +13,16 @@ const { buildTodayTasksMessage } = require("./lib/flex-message");
 const { todayKey, todayLabel } = require("./lib/date");
 const { sampleChild, sampleTasks } = require("./data/sample-tasks");
 
-// Firebase から「子ども・タスク・今日の完了状況」を読み込む
-async function loadFromFirebase(childId, dateKey) {
+// Firebase の「子ども・タスク・今日の完了状況」からメッセージを作る（毎朝の自動送信と同じ部品）
+async function loadFromFirebase(childId) {
     const { getDb } = require("./firebase/admin");
-    const store = require("./firebase/store");
-    const db = getDb();
-    const child = (await db.ref(`children/${childId}`).once("value")).val();
+    const { createFirebaseStores } = require("./firebase/store");
+    const { buildTodayMessageForChild } = require("./lib/today-message");
+    const stores = createFirebaseStores(getDb());
+    const child = (await stores.listChildren()).find(c => c.childId === childId);
     if (!child) throw new Error(`${childId} が登録されていません（js/firebase-setup.js で登録してください）`);
-    const tasks = await store.createFirebaseDirectory(db).listTasks(childId);
-    const doneIds = await store.createFirebaseRecords(db).getDoneTaskIds({ childId, date: dateKey });
-    return {
-        child: { childId, name: child.name, lineUserId: child.lineUserId },
-        tasks: tasks.map(task => ({ ...task, done: doneIds.has(task.taskId) }))
-    };
+    const message = await buildTodayMessageForChild({ child, listTasks: stores.listTasks, records: stores.records });
+    return { child, message };
 }
 
 const childArg = process.argv.find(a => a.startsWith("--child="));
@@ -39,12 +36,12 @@ const mode = process.argv.includes("--send")
         : "preview";
 
 async function main() {
-    const dateKey = todayKey();
-    const { child, tasks } = useFirebase
-        ? await loadFromFirebase(childId, dateKey)
-        : { child: sampleChild, tasks: sampleTasks };
-
-    const message = buildTodayTasksMessage({ child, tasks, dateKey, dateLabel: todayLabel() });
+    const { child, message } = useFirebase
+        ? await loadFromFirebase(childId)
+        : {
+            child: sampleChild,
+            message: buildTodayTasksMessage({ child: sampleChild, tasks: sampleTasks, dateKey: todayKey(), dateLabel: todayLabel() })
+        };
 
     if (mode === "preview") {
         console.log(JSON.stringify(message, null, 2));

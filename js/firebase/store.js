@@ -9,6 +9,7 @@
 //   tasks/{childId}/{taskId}           { title, emoji, order }
 //   records/{childId}/{date}/{taskId}  { doneAt }                 完了時刻（1タスク1件だけ）
 //   processedEvents/{webhookEventId}   { at }                     処理済みイベント（重複防止）
+//   notifications/{childId}/{date}/{kind}  { at }                 送った通知（同じ日に2回送らない）
 
 // Firebase のキーに使えない文字（. # $ [ ] /）が入っていないか
 const SAFE_KEY = /^[A-Za-z0-9_-]{1,128}$/;
@@ -46,8 +47,27 @@ function createFirebaseProcessedEvents(db) {
     };
 }
 
+function createFirebaseNotifications(db) {
+    return {
+        // その日その種類の通知がまだなら記録して true、送信済みなら false
+        async markIfNew({ childId, date, kind }) {
+            [childId, date, kind].forEach(v => assertSafeKey(v, "通知のキー"));
+            return createIfAbsent(db.ref(`notifications/${childId}/${date}/${kind}`), { at: new Date().toISOString() });
+        },
+        // 送信に失敗したときは記録を消して、次の機会に送れるようにする
+        async unmark({ childId, date, kind }) {
+            await db.ref(`notifications/${childId}/${date}/${kind}`).remove();
+        }
+    };
+}
+
 function createFirebaseDirectory(db) {
     return {
+        // 登録されている子ども全員（毎朝の送信で使う）
+        async listChildren() {
+            const children = (await db.ref("children").once("value")).val() ?? {};
+            return Object.entries(children).map(([childId, child]) => ({ childId, ...child }));
+        },
         // LINE ユーザーIDから、登録済みの子どもを探す（登録されていなければ null → 何もしない）
         async findChild(lineUserId) {
             if (!SAFE_KEY.test(lineUserId ?? "")) return null;
@@ -67,4 +87,23 @@ function createFirebaseDirectory(db) {
     };
 }
 
-module.exports = { createFirebaseRecords, createFirebaseProcessedEvents, createFirebaseDirectory };
+// Webhook・毎朝の送信で使う「データ置き場」一式
+function createFirebaseStores(db) {
+    const directory = createFirebaseDirectory(db);
+    return {
+        records: createFirebaseRecords(db),
+        processedEvents: createFirebaseProcessedEvents(db),
+        notifications: createFirebaseNotifications(db),
+        findChild: directory.findChild,
+        listTasks: directory.listTasks,
+        listChildren: directory.listChildren
+    };
+}
+
+module.exports = {
+    createFirebaseRecords,
+    createFirebaseProcessedEvents,
+    createFirebaseNotifications,
+    createFirebaseDirectory,
+    createFirebaseStores
+};

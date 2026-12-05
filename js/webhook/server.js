@@ -8,13 +8,10 @@
 // 受け取る URL：POST http://localhost:3000/webhook
 
 const http = require("node:http");
-const { verifySignature } = require("./verify-signature");
-const { handleEvent } = require("./handle-event");
+const { processWebhook, readRawBody } = require("./process-webhook");
 const { createProcessedEvents } = require("../lib/processed-events");
 const { createRecords } = require("../lib/records");
 const { replyMessage } = require("../lib/line-client");
-
-const MAX_BODY_BYTES = 1024 * 1024; // 1MB を超える本文は受け付けない
 
 function createWebhookServer({
     channelSecret,
@@ -25,60 +22,30 @@ function createWebhookServer({
     listTasks,  // 省略時はサンプルデータ
     now // 省略時は現在時刻（テストでは日付を固定する）
 }) {
-    return http.createServer((req, res) => {
+    const deps = { reply, processedEvents, records, findChild, listTasks, now };
+
+    return http.createServer(async (req, res) => {
         // POST /webhook 以外は「見つからない」
         if (req.method !== "POST" || req.url !== "/webhook") {
             res.writeHead(404).end();
             return;
         }
 
-        // 本文を受け取ったままの形（Buffer）で集める ← 署名検証に必要
-        const chunks = [];
-        let size = 0;
-        let tooLarge = false;
+        let rawBody;
+        try {
+            rawBody = await readRawBody(req);
+        } catch (error) {
+            res.writeHead(error.statusCode ?? 400).end();
+            return;
+        }
 
-        req.on("data", chunk => {
-            size += chunk.length;
-            if (size > MAX_BODY_BYTES) {
-                tooLarge = true;
-                res.writeHead(413).end();
-                req.destroy();
-                return;
-            }
-            chunks.push(chunk);
+        const status = await processWebhook({
+            rawBody,
+            signature: req.headers["x-line-signature"],
+            channelSecret,
+            deps
         });
-
-        req.on("end", async () => {
-            if (tooLarge) return;
-            const rawBody = Buffer.concat(chunks);
-
-            // 署名検証：LINE 以外からのリクエストは 401 で拒否
-            if (!verifySignature(rawBody, req.headers["x-line-signature"], channelSecret)) {
-                console.warn("[webhook] 署名が正しくないリクエストを拒否しました");
-                res.writeHead(401).end();
-                return;
-            }
-
-            let body;
-            try {
-                body = JSON.parse(rawBody.toString("utf8"));
-            } catch {
-                res.writeHead(400).end();
-                return;
-            }
-
-            // イベントを1件ずつ処理（1件が失敗しても他は続ける）
-            // 処理が終わってから 200 を返す（Cloud Functions に移行してもそのまま使える順番）
-            for (const event of body.events ?? []) {
-                try {
-                    await handleEvent(event, { reply, processedEvents, records, findChild, listTasks, now });
-                } catch (error) {
-                    console.error("[webhook] イベントの処理でエラー:", error.message);
-                }
-            }
-
-            res.writeHead(200).end();
-        });
+        res.writeHead(status).end();
     });
 }
 
@@ -109,15 +76,9 @@ if (require.main === module) {
     let stores = {};
     if (useFirebase) {
         const { getDb } = require("../firebase/admin");
-        const store = require("../firebase/store");
-        const db = getDb();
-        const directory = store.createFirebaseDirectory(db);
-        stores = {
-            records: store.createFirebaseRecords(db),
-            processedEvents: store.createFirebaseProcessedEvents(db),
-            findChild: directory.findChild,
-            listTasks: directory.listTasks
-        };
+        const { createFirebaseStores } = require("../firebase/store");
+        const { records, processedEvents, findChild, listTasks } = createFirebaseStores(getDb());
+        stores = { records, processedEvents, findChild, listTasks };
     }
 
     // 127.0.0.1：このPCの中からだけ接続できるようにする（同じWi-Fiの他の端末からは見えない）
