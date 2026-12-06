@@ -24,3 +24,6 @@ CLAUDE.md
 
 # 実際に使うタスク（学校名など家庭が特定される内容を含むため非公開）
 js/data/tasks.local.js
+
+# 開発用の説明（ローカルのみ・GitHub に公開しない）
+README.dev.md
