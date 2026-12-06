@@ -27,12 +27,12 @@ module.exports = async (req, res) => {
 
     try {
         const rawBody = await readRawBody(req);
-        const { records, processedEvents, findChild, listTasks } = createFirebaseStores(getDb());
+        const { records, processedEvents, photos, findChild, listTasks } = createFirebaseStores(getDb());
         res.statusCode = await processWebhook({
             rawBody,
             signature: req.headers["x-line-signature"],
             channelSecret,
-            deps: { reply: replyMessage, records, processedEvents, findChild, listTasks }
+            deps: { reply: replyMessage, records, processedEvents, photos, findChild, listTasks }
         });
     } catch (error) {
         console.error("[webhook] エラー:", error.message);

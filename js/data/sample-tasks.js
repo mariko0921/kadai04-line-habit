@@ -8,12 +8,13 @@ const sampleChild = {
 
 // done: true のタスクは「完了済み」として表示されます
 // category はタスク一覧の見出し（省略可）
+// photo: true のタスクは 📷 を表示し、「できた！」の返信で写真もお願いする（省略可）
 // 実際に使うタスクは js/data/tasks.local.js（Git 管理外）に書きます
 const sampleTasks = [
     { taskId: "task_teeth", category: "せいかつ", emoji: "🪥", title: "はみがき", done: true },
     { taskId: "task_prepare", category: "せいかつ", emoji: "🎒", title: "あしたの じゅんび", done: false },
-    { taskId: "task_homework", category: "べんきょう", emoji: "📚", title: "しゅくだい", done: false },
-    { taskId: "task_reading", category: "べんきょう", emoji: "📖", title: "本を10分よむ", done: false }
+    { taskId: "task_homework", category: "べんきょう", emoji: "📚", title: "しゅくだい", photo: true, done: false },
+    { taskId: "task_reading", category: "べんきょう", emoji: "📖", title: "本を10分よむ", photo: true, done: false }
 ];
 
 module.exports = { sampleChild, sampleTasks };

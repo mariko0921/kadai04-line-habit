@@ -76,7 +76,7 @@ function taskRow(task, dateKey) {
         contents: [
             {
                 type: "text",
-                text: `${task.emoji} ${task.title}`,
+                text: `${task.emoji} ${task.title}${task.photo ? ` ${LABELS.photoMark}` : ""}`,
                 size: "md",
                 color: task.done ? COLORS.subText : COLORS.text,
                 decoration: task.done ? "line-through" : "none",

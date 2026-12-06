@@ -18,6 +18,7 @@ const LABELS = {
     button: "できた！",
     doneMark: "✅ できた",
     displayText: title => `「${title}」できた！`,
+    photoMark: "📷", // 写真で報告するタスクの印（タスク名の後ろに付く）
     // 「できた！」ボタンを受け取ったときの返信（STEP 3）
     reply: {
         recorded: task => `${task.emoji}「${task.title}」できたね！受け取ったよ✨`,
@@ -26,7 +27,11 @@ const LABELS = {
         progress: (dayName, done, total, rate) => `${dayName}の達成率：${done}/${total}（${rate}%）`,
         dayNames: { today: "今日", yesterday: "昨日" },
         // きのうより前・未来の日付のボタン（記録はしない）
-        outOfRange: "このボタンは少し前のものみたい。今日のタスクを見てみよう🌱"
+        outOfRange: "このボタンは少し前のものみたい。今日のタスクを見てみよう🌱",
+        // 写真で報告するタスク（photo: true）を記録したときに添える一言
+        photoRequest: "📷よかったら、このトークに写真も送ってね",
+        // 写真が届いたときの返信
+        photoReceived: "📷写真受け取ったよ！ありがとう✨"
     }
 };
 

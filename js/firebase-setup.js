@@ -66,7 +66,7 @@ const updates = {
 updates[`tasks/${childId}`] = Object.fromEntries(
     taskList.map((task, index) => [
         task.taskId,
-        { title: task.title, emoji: task.emoji, category: task.category ?? null, order: index + 1 }
+        { title: task.title, emoji: task.emoji, category: task.category ?? null, photo: task.photo === true || null, order: index + 1 }
     ])
 );
 
@@ -75,7 +75,7 @@ console.log(write ? "次の内容を書き込みます:" : "（確認のみ・�
 for (const [path, value] of Object.entries(updates)) {
     if (path.startsWith("tasks/")) {
         console.log(`  ${path} = （丸ごと置き換え）`);
-        for (const [taskId, task] of Object.entries(value)) console.log(`    ${task.order}. [${task.category ?? "-"}] ${task.emoji} ${task.title}`);
+        for (const [taskId, task] of Object.entries(value)) console.log(`    ${task.order}. [${task.category ?? "-"}] ${task.emoji} ${task.title}${task.photo ? " 📷" : ""}`);
         continue;
     }
     const shownPath = path.replace(lineUserId, maskUserId(lineUserId));

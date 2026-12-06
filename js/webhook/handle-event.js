@@ -5,7 +5,10 @@
 //   ② LINEユーザーID・タスクID・日付を取り出す
 //   ③ 日付を確認（きょう・きのうの分だけ記録する）
 //   ④ 完了を記録（同じタスクは何回押しても1件だけ）
-//   ⑤ 最新の達成率を計算して返信する
+//   ⑤ 最新の達成率を計算して返信する（写真で報告するタスクなら、写真のお願いも添える）
+//
+// 写真（画像メッセージ）が届いたら、届いたことだけを記録して「受け取ったよ」と返信する。
+// 写真そのものは保存しない（保護者は LINE 公式アカウントのチャット画面で見る）。
 
 const { sampleChild, sampleTasks } = require("../data/sample-tasks");
 const { LABELS } = require("../config/theme");
@@ -59,16 +62,45 @@ function buildReplyText({ task, isNew, dayType, progress }) {
     ];
     // 前向きなひとことは「きょう」の分だけ
     if (dayType === "today") lines.push(cheerMessage(progress.rate));
+    // 写真で報告するタスクは、初めて記録したときだけ写真をお願いする
+    if (isNew && task.photo) lines.push(text.photoRequest);
     return lines.join("\n");
 }
 
-// deps.reply：返信する関数、deps.processedEvents：重複チェック、deps.records：完了記録
+// 写真（画像メッセージ）が届いたとき
+async function handlePhotoMessage(event, { reply, photos, findChild, now }) {
+    const userId = event.source?.userId;
+    const messageId = event.message?.id;
+    // 1対1のトークで、登録済みの子どもから届いた写真だけを扱う
+    if (event.source?.type !== "user" || !userId || !messageId) return { status: "ignored" };
+
+    const child = await findChild(userId);
+    if (!child) {
+        console.warn(`[webhook] 登録されていないユーザーの写真のため無視しました: ${maskUserId(userId)}`);
+        return { status: "unknown-user" };
+    }
+
+    const current = now();
+    const date = todayKey(current);
+    await photos.add({ childId: child.childId, date, messageId, at: current.toISOString() });
+    console.log(`[webhook] 写真が届きました user=${maskUserId(userId)} date=${date}`);
+
+    // 何枚かまとめて送られたときは、1枚目にだけ返信する（返信が何通も届かないように）
+    const imageSet = event.message.imageSet;
+    if (imageSet && imageSet.index !== 1) return { status: "photo-recorded", childId: child.childId, date };
+
+    await reply(event.replyToken, [{ type: "text", text: LABELS.reply.photoReceived }]);
+    return { status: "photo-recorded", childId: child.childId, date };
+}
+
+// deps.reply：返信する関数、deps.processedEvents：重複チェック、deps.records：完了記録、deps.photos：写真の記録
 // deps.findChild / deps.listTasks：子ども・タスクの検索（Firebase 版に差し替え可能）
 // deps.now：現在時刻（テストで日付を固定するため差し替えられるようにしている）
 async function handleEvent(event, {
     reply,
     processedEvents,
     records,
+    photos,
     findChild = findSampleChild,
     listTasks = listSampleTasks,
     now = () => new Date()
@@ -80,7 +112,12 @@ async function handleEvent(event, {
         return { status: "duplicate" };
     }
 
-    // postback 以外（メッセージ・友だち追加など）は今は何もしない
+    // 写真が届いた
+    if (event.type === "message" && event.message?.type === "image" && photos) {
+        return handlePhotoMessage(event, { reply, photos, findChild, now });
+    }
+
+    // それ以外のメッセージ・友だち追加などは何もしない（文字のメッセージは保護者がチャット画面で見る）
     if (event.type !== "postback") {
         console.log(`[webhook] 対象外のイベント: ${event.type}`);
         return { status: "ignored" };

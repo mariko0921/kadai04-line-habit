@@ -11,6 +11,7 @@ const http = require("node:http");
 const { processWebhook, readRawBody } = require("./process-webhook");
 const { createProcessedEvents } = require("../lib/processed-events");
 const { createRecords } = require("../lib/records");
+const { createPhotos } = require("../lib/photos");
 const { replyMessage } = require("../lib/line-client");
 
 function createWebhookServer({
@@ -18,11 +19,12 @@ function createWebhookServer({
     reply,
     processedEvents = createProcessedEvents(),
     records = createRecords(),
+    photos = createPhotos(),
     findChild,  // 省略時はサンプルデータ
     listTasks,  // 省略時はサンプルデータ
     now // 省略時は現在時刻（テストでは日付を固定する）
 }) {
-    const deps = { reply, processedEvents, records, findChild, listTasks, now };
+    const deps = { reply, processedEvents, records, photos, findChild, listTasks, now };
 
     return http.createServer(async (req, res) => {
         // POST /webhook 以外は「見つからない」
@@ -77,8 +79,8 @@ if (require.main === module) {
     if (useFirebase) {
         const { getDb } = require("../firebase/admin");
         const { createFirebaseStores } = require("../firebase/store");
-        const { records, processedEvents, findChild, listTasks } = createFirebaseStores(getDb());
-        stores = { records, processedEvents, findChild, listTasks };
+        const { records, processedEvents, photos, findChild, listTasks } = createFirebaseStores(getDb());
+        stores = { records, processedEvents, photos, findChild, listTasks };
     }
 
     // 127.0.0.1：このPCの中からだけ接続できるようにする（同じWi-Fiの他の端末からは見えない）

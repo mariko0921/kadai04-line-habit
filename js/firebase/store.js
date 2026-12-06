@@ -6,10 +6,11 @@
 // データの形
 //   children/{childId}                 { name, lineUserId }       name は呼び方まで含める
 //   lineUsers/{lineUserId}             childId                    LINE ユーザーID → 子ども の早見表
-//   tasks/{childId}/{taskId}           { title, emoji, order }
+//   tasks/{childId}/{taskId}           { title, emoji, category, photo, order }  photo: true は写真で報告するタスク
 //   records/{childId}/{date}/{taskId}  { doneAt }                 完了時刻（1タスク1件だけ）
 //   processedEvents/{webhookEventId}   { at }                     処理済みイベント（重複防止）
 //   notifications/{childId}/{date}/{kind}  { at }                 送った通知（同じ日に2回送らない）
+//   photos/{childId}/{date}/{messageId}    { at }                 写真が届いた記録（写真そのものは保存しない）
 
 // Firebase のキーに使えない文字（. # $ [ ] /）が入っていないか
 const SAFE_KEY = /^[A-Za-z0-9_-]{1,128}$/;
@@ -61,6 +62,16 @@ function createFirebaseNotifications(db) {
     };
 }
 
+// 写真が届いた記録。写真そのものは保存せず、保護者は LINE 公式アカウントのチャット画面で見る
+function createFirebasePhotos(db) {
+    return {
+        async add({ childId, date, messageId, at = new Date().toISOString() }) {
+            [childId, date, messageId].forEach(v => assertSafeKey(v, "写真のキー"));
+            return createIfAbsent(db.ref(`photos/${childId}/${date}/${messageId}`), { at });
+        }
+    };
+}
+
 function createFirebaseDirectory(db) {
     return {
         // 登録されている子ども全員（毎朝の送信で使う）
@@ -94,6 +105,7 @@ function createFirebaseStores(db) {
         records: createFirebaseRecords(db),
         processedEvents: createFirebaseProcessedEvents(db),
         notifications: createFirebaseNotifications(db),
+        photos: createFirebasePhotos(db),
         findChild: directory.findChild,
         listTasks: directory.listTasks,
         listChildren: directory.listChildren
@@ -104,6 +116,7 @@ module.exports = {
     createFirebaseRecords,
     createFirebaseProcessedEvents,
     createFirebaseNotifications,
+    createFirebasePhotos,
     createFirebaseDirectory,
     createFirebaseStores
 };
