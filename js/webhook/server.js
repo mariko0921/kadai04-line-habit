@@ -22,9 +22,11 @@ function createWebhookServer({
     photos = createPhotos(),
     findChild,  // 省略時はサンプルデータ
     listTasks,  // 省略時はサンプルデータ
+    listChildren, // 保護者の「ようす」で使う（Firebase のときだけ）
+    links,        // 合言葉での登録（Firebase のときだけ）
     now // 省略時は現在時刻（テストでは日付を固定する）
 }) {
-    const deps = { reply, processedEvents, records, photos, findChild, listTasks, now };
+    const deps = { reply, processedEvents, records, photos, findChild, listTasks, listChildren, links, now };
 
     return http.createServer(async (req, res) => {
         // POST /webhook 以外は「見つからない」
@@ -79,8 +81,8 @@ if (require.main === module) {
     if (useFirebase) {
         const { getDb } = require("../firebase/admin");
         const { createFirebaseStores } = require("../firebase/store");
-        const { records, processedEvents, photos, findChild, listTasks } = createFirebaseStores(getDb());
-        stores = { records, processedEvents, photos, findChild, listTasks };
+        const { notifications, ...webhookStores } = createFirebaseStores(getDb());
+        stores = webhookStores;
     }
 
     // 127.0.0.1：このPCの中からだけ接続できるようにする（同じWi-Fiの他の端末からは見えない）

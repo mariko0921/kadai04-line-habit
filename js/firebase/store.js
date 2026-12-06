@@ -11,9 +11,15 @@
 //   processedEvents/{webhookEventId}   { at }                     処理済みイベント（重複防止）
 //   notifications/{childId}/{date}/{kind}  { at }                 送った通知（同じ日に2回送らない）
 //   photos/{childId}/{date}/{messageId}    { at }                 写真が届いた記録（写真そのものは保存しない）
+//   linkCodes/{code}                   { role, childId, expiresAt }  LINE 登録用の使い捨て合言葉（使うと消える）
+//   guardians/{lineUserId}             { at }                     「ようす」を見られる保護者
+//   linkFailures/{lineUserId}/{date}   回数                       合言葉を間違えた回数（総当たり防止）
 
 // Firebase のキーに使えない文字（. # $ [ ] /）が入っていないか
+const crypto = require("node:crypto");
+
 const SAFE_KEY = /^[A-Za-z0-9_-]{1,128}$/;
+const CODE_PATTERN = /^\d{6}$/;
 
 function assertSafeKey(value, label) {
     if (!SAFE_KEY.test(value)) throw new Error(`${label} の形式が正しくありません`);
@@ -68,6 +74,72 @@ function createFirebasePhotos(db) {
         async add({ childId, date, messageId, at = new Date().toISOString() }) {
             [childId, date, messageId].forEach(v => assertSafeKey(v, "写真のキー"));
             return createIfAbsent(db.ref(`photos/${childId}/${date}/${messageId}`), { at });
+        },
+        // その日に届いた写真の数（保護者の「ようす」で使う）
+        async count({ childId, date }) {
+            [childId, date].forEach(v => assertSafeKey(v, "写真のキー"));
+            const snapshot = await db.ref(`photos/${childId}/${date}`).once("value");
+            return Object.keys(snapshot.val() ?? {}).length;
+        }
+    };
+}
+
+// 合言葉で LINE アカウントを登録する仕組み
+//   子ども：合言葉を送った LINE を childId に紐づける（前の LINE の紐づけは外す）
+//   保護者：合言葉を送った LINE を guardians に登録する（「ようす」が見られる）
+function createFirebaseLinks(db) {
+    return {
+        // 6桁の合言葉を作って保存する（ttlMinutes 分だけ有効）
+        async createCode({ role, childId = null, ttlMinutes = 30, now = new Date() }) {
+            const expiresAt = new Date(now.getTime() + ttlMinutes * 60 * 1000).toISOString();
+            for (let i = 0; i < 5; i++) {
+                const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
+                if (await createIfAbsent(db.ref(`linkCodes/${code}`), { role, childId, expiresAt })) {
+                    return { code, expiresAt };
+                }
+            }
+            throw new Error("合言葉を作れませんでした。もう一度実行してください");
+        },
+        // 合言葉を使う：正しく期限内なら { role, childId }、それ以外は null。使った合言葉は消える
+        async consumeCode(code, now = new Date()) {
+            if (!CODE_PATTERN.test(code)) return null;
+            let found = null;
+            const result = await db.ref(`linkCodes/${code}`).transaction(current => {
+                found = current;
+                return null; // 読んだら消す（同時に2人が送っても、使えるのは1人だけ）
+            });
+            if (!result.committed || !found) return null;
+            if (new Date(found.expiresAt) <= now) return null;
+            return { role: found.role, childId: found.childId ?? null };
+        },
+        async linkChild({ childId, lineUserId }) {
+            [childId, lineUserId].forEach(v => assertSafeKey(v, "登録のキー"));
+            const previousUser = (await db.ref(`children/${childId}/lineUserId`).once("value")).val();
+            const previousChild = (await db.ref(`lineUsers/${lineUserId}`).once("value")).val();
+            const updates = {
+                [`children/${childId}/lineUserId`]: lineUserId,
+                [`lineUsers/${lineUserId}`]: childId
+            };
+            if (previousUser && previousUser !== lineUserId) updates[`lineUsers/${previousUser}`] = null;
+            if (previousChild && previousChild !== childId) updates[`children/${previousChild}/lineUserId`] = null;
+            await db.ref().update(updates);
+        },
+        async addGuardian({ lineUserId, at = new Date().toISOString() }) {
+            assertSafeKey(lineUserId, "登録のキー");
+            await db.ref(`guardians/${lineUserId}`).set({ at });
+        },
+        async isGuardian(lineUserId) {
+            if (!SAFE_KEY.test(lineUserId ?? "")) return false;
+            return (await db.ref(`guardians/${lineUserId}`).once("value")).val() !== null;
+        },
+        // 合言葉を間違えた回数（その日の分）
+        async failureCount({ lineUserId, date }) {
+            [lineUserId, date].forEach(v => assertSafeKey(v, "登録のキー"));
+            return (await db.ref(`linkFailures/${lineUserId}/${date}`).once("value")).val() ?? 0;
+        },
+        async recordFailure({ lineUserId, date }) {
+            [lineUserId, date].forEach(v => assertSafeKey(v, "登録のキー"));
+            await db.ref(`linkFailures/${lineUserId}/${date}`).transaction(current => (current ?? 0) + 1);
         }
     };
 }
@@ -106,6 +178,7 @@ function createFirebaseStores(db) {
         processedEvents: createFirebaseProcessedEvents(db),
         notifications: createFirebaseNotifications(db),
         photos: createFirebasePhotos(db),
+        links: createFirebaseLinks(db),
         findChild: directory.findChild,
         listTasks: directory.listTasks,
         listChildren: directory.listChildren
@@ -117,6 +190,7 @@ module.exports = {
     createFirebaseProcessedEvents,
     createFirebaseNotifications,
     createFirebasePhotos,
+    createFirebaseLinks,
     createFirebaseDirectory,
     createFirebaseStores
 };

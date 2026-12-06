@@ -8,6 +8,7 @@
 //   ⑤ 最新の達成率を計算して返信する（写真で報告するタスクなら、写真のお願いも添える）
 //
 // 写真（画像メッセージ）が届いたら、届いたことだけを記録して「受け取ったよ」と返信する。
+// 文字のメッセージは handle-text.js（合言葉での登録・保護者の「ようす」）。
 // 写真そのものは保存しない（保護者は LINE 公式アカウントのチャット画面で見る）。
 
 const { sampleChild, sampleTasks } = require("../data/sample-tasks");
@@ -15,6 +16,7 @@ const { LABELS } = require("../config/theme");
 const { todayKey, yesterdayKey } = require("../lib/date");
 const { calcProgress } = require("../lib/progress");
 const { cheerMessage } = require("../lib/flex-message");
+const { handleTextMessage } = require("./handle-text");
 
 // postback の data として受け付ける形（想定外の値は処理しない）
 const TASK_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -101,6 +103,8 @@ async function handleEvent(event, {
     processedEvents,
     records,
     photos,
+    links,
+    listChildren,
     findChild = findSampleChild,
     listTasks = listSampleTasks,
     now = () => new Date()
@@ -115,6 +119,11 @@ async function handleEvent(event, {
     // 写真が届いた
     if (event.type === "message" && event.message?.type === "image" && photos) {
         return handlePhotoMessage(event, { reply, photos, findChild, now });
+    }
+
+    // 文字のメッセージ：合言葉での登録・保護者の「ようす」（それ以外は何もしない）
+    if (event.type === "message" && event.message?.type === "text") {
+        return handleTextMessage(event, { reply, links, listChildren, listTasks, records, photos, now });
     }
 
     // それ以外のメッセージ・友だち追加などは何もしない（文字のメッセージは保護者がチャット画面で見る）

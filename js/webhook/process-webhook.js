@@ -7,7 +7,7 @@
 const { verifySignature } = require("./verify-signature");
 const { handleEvent } = require("./handle-event");
 
-// deps：handleEvent に渡すもの（reply・processedEvents・records・photos・findChild・listTasks・now）
+// deps：handleEvent に渡すもの（reply・processedEvents・records・photos・findChild・listTasks・listChildren・links・now）
 async function processWebhook({ rawBody, signature, channelSecret, deps }) {
     // 署名検証：LINE 以外からのリクエストは 401 で拒否
     if (!verifySignature(rawBody, signature, channelSecret)) {

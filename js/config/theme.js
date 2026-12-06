@@ -32,6 +32,22 @@ const LABELS = {
         photoRequest: "📷よかったら、このトークに写真も送ってね",
         // 写真が届いたときの返信
         photoReceived: "📷写真受け取ったよ！ありがとう✨"
+    },
+    // 合言葉で LINE を登録したときの返信
+    link: {
+        child: name => `${name}の登録ができたよ！明日の朝から、今日のタスクが届くよ🌱`,
+        guardian: "保護者として登録しました。「ようす」と送ると、今日の達成率を確認できます。",
+        invalid: "合言葉が違うか、期限が切れているみたい。おうちの人にもう一度確認してね🙏"
+    },
+    // 保護者が「ようす」と送ったときの返信
+    status: {
+        keywords: ["ようす", "様子"],
+        title: dateLabel => `📊 ${dateLabel}のようす`,
+        childHeader: name => `＜${name}＞`,
+        done: "✅",
+        notDone: "⬜",
+        photos: count => `📷 今日届いた写真：${count}枚（チャット画面で見られます）`,
+        noChildren: "登録されている子どもがいません"
     }
 };
 

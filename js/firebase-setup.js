@@ -9,12 +9,12 @@
 //   --child=child_01   子どものID（省略時 child_01）。きょうだいを追加するときは child_02 など
 //   --write            これを付けたときだけ書き込む
 //
-// LINE ユーザーIDは .env の LINE_USER_ID を使います（画面には伏せて表示）。
+// LINE の紐づけはこのスクリプトでは行いません（js/link-code.js の合言葉で登録します）。
 // タスクの内容は js/data/tasks.local.js（Git 管理外）から登録します。
 // そのファイルが無いときは js/data/sample-tasks.js（公開用サンプル）を使います。
 // 何度実行しても、最新の内容に置き換わるだけです。完了の記録（records）は消えません。
 //   - タスク：ファイルにあるものだけになる（ファイルから消したタスクはDBからも消える）
-//   - LINE ユーザーID：差し替えると、前の LINE アカウントの紐づけは外れる
+//   - 登録済みの LINE の紐づけ・保護者の登録はそのまま残る
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -22,7 +22,6 @@ const path = require("node:path");
 const LOCAL_TASKS = path.join(__dirname, "data", "tasks.local.js");
 const useLocal = fs.existsSync(LOCAL_TASKS);
 const taskList = useLocal ? require(LOCAL_TASKS).tasks : require("./data/sample-tasks").sampleTasks;
-const { maskUserId } = require("./webhook/handle-event");
 
 function option(name) {
     const arg = process.argv.find(a => a.startsWith(`--${name}=`));
@@ -31,7 +30,6 @@ function option(name) {
 
 const name = option("name");
 const childId = option("child") ?? "child_01";
-const lineUserId = process.env.LINE_USER_ID;
 const write = process.argv.includes("--write");
 
 if (!name) {
@@ -51,16 +49,10 @@ if (new Set(taskList.map(t => t.taskId)).size !== taskList.length) {
     console.error("taskId が重複しています");
     process.exit(1);
 }
-if (!lineUserId) {
-    console.error("LINE_USER_ID を .env に設定してください");
-    process.exit(1);
-}
 
 // まとめて書き込む内容（パス → 値）。update で一度に書き込むので、途中で失敗しても中途半端にならない
 const updates = {
-    [`children/${childId}/name`]: name,
-    [`children/${childId}/lineUserId`]: lineUserId,
-    [`lineUsers/${lineUserId}`]: childId
+    [`children/${childId}/name`]: name
 };
 // その子のタスクは丸ごと置き換える（ファイルから消したタスクは残らない）
 updates[`tasks/${childId}`] = Object.fromEntries(
@@ -78,21 +70,15 @@ for (const [path, value] of Object.entries(updates)) {
         for (const [taskId, task] of Object.entries(value)) console.log(`    ${task.order}. [${task.category ?? "-"}] ${task.emoji} ${task.title}${task.photo ? " 📷" : ""}`);
         continue;
     }
-    const shownPath = path.replace(lineUserId, maskUserId(lineUserId));
-    const shownValue = value === lineUserId ? maskUserId(lineUserId) : JSON.stringify(value);
-    console.log(`  ${shownPath} = ${shownValue}`);
+    console.log(`  ${path} = ${JSON.stringify(value)}`);
 }
 
 const { getDb } = require("./firebase/admin");
 const db = getDb();
 
 async function main() {
-    // 前に紐づけていた LINE アカウントがあれば、その紐づけを外す
-    const previousUserId = (await db.ref(`children/${childId}/lineUserId`).once("value")).val();
-    if (previousUserId && previousUserId !== lineUserId) {
-        updates[`lineUsers/${previousUserId}`] = null; // null を書き込む = 削除
-        console.log(`  lineUsers/${maskUserId(previousUserId)} = （削除：前の LINE アカウントの紐づけを外す）`);
-    }
+    const linked = (await db.ref(`children/${childId}/lineUserId`).once("value")).val();
+    console.log(`  （LINE の紐づけ：${linked ? "登録済み・そのまま" : "まだ。js/link-code.js の合言葉で登録してください"}）`);
 
     if (!write) {
         console.log("\n問題なければ、最後に --write を付けて実行すると書き込みます。");
