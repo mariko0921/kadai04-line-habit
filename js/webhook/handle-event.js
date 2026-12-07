@@ -124,7 +124,7 @@ async function handleEvent(event, {
 
     // 文字のメッセージ：合言葉での登録・保護者の「ようす」（それ以外は何もしない）
     if (event.type === "message" && event.message?.type === "text") {
-        return handleTextMessage(event, { reply, links, listChildren, listTasks, records, photos, now });
+        return handleTextMessage(event, { reply, links, listChildren, listTasks, records, photos, findChild, now });
     }
 
     // それ以外のメッセージ・友だち追加などは何もしない（文字のメッセージは保護者がチャット画面で見る）

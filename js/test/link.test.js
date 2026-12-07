@@ -155,3 +155,37 @@ test("登録の仕組みがないとき（メモリ版）は、文字のメッ�
     assert.equal((await handleEvent(textEvent(CHILD, "とうろく 123456"), withoutLinks)).status, "ignored");
     assert.equal(replies.length, 0);
 });
+
+function groupTextEvent(userId, text) {
+    return { ...textEvent(userId, text), source: { type: "group", groupId: "Cgroup0000000000000000000000000000", userId } };
+}
+
+test("家族のグループ：保護者・子どもの「ようす」にはグループへ返信する", async () => {
+    const { stores, deps, replies } = setup();
+    const { code } = await stores.links.createCode({ role: "guardian", now: NOW });
+    await handleEvent(textEvent(PARENT, code), deps);
+    const childCode = (await stores.links.createCode({ role: "child", childId: "child_01", now: NOW })).code;
+    await handleEvent(textEvent(CHILD, childCode), deps);
+    replies.length = 0;
+
+    assert.equal((await handleEvent(groupTextEvent(PARENT, "ようす"), deps)).status, "status-sent");
+    assert.equal((await handleEvent(groupTextEvent(CHILD, "ようす"), deps)).status, "status-sent");
+    assert.equal(replies.length, 2);
+    assert.match(replies[1], /今日の達成率/);
+});
+
+test("家族のグループ：登録していない人の「ようす」・ふつうの会話・合言葉には何もしない", async () => {
+    const { stores, deps, db, replies } = setup();
+    const { code } = await stores.links.createCode({ role: "guardian", now: NOW });
+    assert.equal((await handleEvent(groupTextEvent("Ustranger00000000000000000000000000", "ようす"), deps)).status, "ignored");
+    assert.equal((await handleEvent(groupTextEvent(PARENT, "今日は晴れだね"), deps)).status, "ignored");
+    assert.equal((await handleEvent(groupTextEvent(PARENT, `とうろく ${code}`), deps)).status, "ignored");
+    assert.ok(db.get(`linkCodes/${code}`)); // グループに送った合言葉は使われない
+    assert.equal(replies.length, 0);
+});
+
+test("1対1のトーク：子どもの「ようす」には今までどおり答えない", async () => {
+    const { deps, replies } = setup(); // setup では PARENT が child_01 に紐づいている
+    assert.equal((await handleEvent(textEvent(PARENT, "ようす"), deps)).status, "ignored");
+    assert.equal(replies.length, 0);
+});

@@ -2,6 +2,8 @@
 //
 //   「とうろく 123456」などの合言葉 → LINE アカウントを登録する（子ども・保護者）
 //   「ようす」（保護者だけ）       → 子どもの今日・昨日の達成率を返信する
+//   家族のグループで「ようす」     → 登録済みの家族（保護者・子ども）が送ったときだけ、グループに返信する
+//                                    （グループでは合言葉は受け付けない。ほかの会話は何もせず捨てる）
 //   それ以外                       → 何もしない（保護者が LINE 公式アカウントのチャット画面で見る）
 //
 // 返信は reply なので無料（月の無料通数を使わない）。
@@ -59,20 +61,37 @@ async function handleLinkCode(event, code, { reply, links, listChildren, now }) 
     return { status: "linked-child", childId: found.childId };
 }
 
+const GROUP_TYPES = ["group", "room"];
+
+async function sendStatus(event, deps) {
+    const text = await buildStatusText({ ...deps, now: deps.now() });
+    await deps.reply(event.replyToken, [{ type: "text", text }]);
+    return { status: "status-sent" };
+}
+
 async function handleTextMessage(event, deps) {
-    const { reply, links, now } = deps;
-    // 1対1のトークだけ扱う。登録の仕組み（links）がないとき（テスト・メモリ版）は何もしない
-    if (event.source?.type !== "user" || !event.source.userId || !links) return { status: "ignored" };
+    const { links, findChild } = deps;
+    const sourceType = event.source?.type;
+    const userId = event.source?.userId;
+    // 登録の仕組み（links）がないとき（テスト・メモリ版）や、送った人がわからないときは何もしない
+    if (!links || !userId) return { status: "ignored" };
+    const isStatus = LABELS.status.keywords.includes(normalize(event.message.text));
+
+    // 家族のグループ：登録済みの家族の「ようす」だけに答える
+    if (GROUP_TYPES.includes(sourceType)) {
+        if (!isStatus) return { status: "ignored" };
+        const isFamily = (await links.isGuardian(userId)) || Boolean(await findChild(userId));
+        if (!isFamily) return { status: "ignored" };
+        return sendStatus(event, deps);
+    }
+
+    if (sourceType !== "user") return { status: "ignored" };
 
     const code = parseLinkCode(event.message.text);
     if (code) return handleLinkCode(event, code, deps);
 
-    if (LABELS.status.keywords.includes(normalize(event.message.text))) {
-        if (!(await links.isGuardian(event.source.userId))) return { status: "ignored" };
-        const text = await buildStatusText({ ...deps, now: now() });
-        await reply(event.replyToken, [{ type: "text", text }]);
-        return { status: "status-sent" };
-    }
+    // 1対1のトーク：「ようす」は保護者だけ
+    if (isStatus && (await links.isGuardian(userId))) return sendStatus(event, deps);
 
     return { status: "ignored" };
 }
