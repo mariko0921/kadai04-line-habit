@@ -51,6 +51,14 @@ const LABELS = {
     }
 };
 
+// 「できた！」への返信のしかた
+const REPLY_OPTIONS = {
+    // true：返信に最新のタスク一覧（できたものは取り消し線と ✅）も付ける。
+    //       一度送ったメッセージは書き換えられないため、新しい一覧を送ってトークの一番下に見えるようにする（返信なので無料）
+    // false：文字の返信だけ（トークを短くしたいとき）
+    withTaskList: true
+};
+
 // 達成率（minRate 以上）に合わせた前向きなひとこと。上から順に判定します。
 const CHEER_MESSAGES = [
     { minRate: 100, text: "全部できたね！すごい！🎉" },
@@ -59,4 +67,4 @@ const CHEER_MESSAGES = [
     { minRate: 0, text: "今日もできることからやってみよう🌱" }
 ];
 
-module.exports = { COLORS, LABELS, CHEER_MESSAGES };
+module.exports = { COLORS, LABELS, CHEER_MESSAGES, REPLY_OPTIONS };

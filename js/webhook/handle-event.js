@@ -6,16 +6,17 @@
 //   ③ 日付を確認（きょう・きのうの分だけ記録する）
 //   ④ 完了を記録（同じタスクは何回押しても1件だけ）
 //   ⑤ 最新の達成率を計算して返信する（写真で報告するタスクなら、写真のお願いも添える）
+//      今日の分は、最新のタスク一覧（できたものに取り消し線）も一緒に返す
 //
 // 写真（画像メッセージ）が届いたら、届いたことだけを記録して「受け取ったよ」と返信する。
 // 文字のメッセージは handle-text.js（合言葉での登録・保護者の「ようす」）。
 // 写真そのものは保存しない（保護者は LINE 公式アカウントのチャット画面で見る）。
 
 const { sampleChild, sampleTasks } = require("../data/sample-tasks");
-const { LABELS } = require("../config/theme");
-const { todayKey, yesterdayKey } = require("../lib/date");
+const { LABELS, REPLY_OPTIONS } = require("../config/theme");
+const { todayKey, todayLabel, yesterdayKey } = require("../lib/date");
 const { calcProgress } = require("../lib/progress");
-const { cheerMessage } = require("../lib/flex-message");
+const { cheerMessage, buildTodayTasksMessage } = require("../lib/flex-message");
 const { handleTextMessage } = require("./handle-text");
 
 // postback の data として受け付ける形（想定外の値は処理しない）
@@ -181,8 +182,17 @@ async function handleEvent(event, {
         ` ${isNew ? "記録しました" : "記録済み"} ${progress.done}/${progress.total}`
     );
 
-    // 返信（無料）
-    await reply(event.replyToken, [{ type: "text", text: buildReplyText({ task, isNew, dayType, progress }) }]);
+    // 返信（無料）。今日の分なら、最新のタスク一覧（できたものに取り消し線）も一緒に送る
+    const messages = [{ type: "text", text: buildReplyText({ task, isNew, dayType, progress }) }];
+    if (dayType === "today" && REPLY_OPTIONS.withTaskList) {
+        messages.push(buildTodayTasksMessage({
+            child,
+            tasks: tasks.map(t => ({ ...t, done: doneIds.has(t.taskId) })),
+            dateKey: parsed.date,
+            dateLabel: todayLabel(current)
+        }));
+    }
+    await reply(event.replyToken, messages);
 
     return { status: isNew ? "recorded" : "already-done", childId: child.childId, taskId: parsed.taskId, date: parsed.date, progress };
 }

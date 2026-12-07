@@ -125,3 +125,25 @@ test("Firebase 版：同じ写真は1件だけ記録し、使えない文字は�
     assert.ok(data["photos/child_01/2026-12-04/123"].at);
     await assert.rejects(photos.add({ childId: "child_01", date: "2026-12-04", messageId: "a/b" }));
 });
+
+test("今日の「できた！」の返信には、最新のタスク一覧（できたものは取り消し線）が付く", async () => {
+    const sent = [];
+    const { deps } = setup();
+    deps.reply = async (token, messages) => sent.push(messages);
+    await handleEvent(postback("task_prepare"), deps);
+    const [text, flex] = sent[0];
+    assert.equal(text.type, "text");
+    assert.equal(flex.type, "flex");
+    const json = JSON.stringify(flex);
+    assert.ok(json.includes('"decoration":"line-through"'));
+    assert.ok(json.includes("あしたの じゅんび"));
+    assert.equal(sent[0].length, 2);
+});
+
+test("昨日の分の「できた！」は、文字の返信だけ", async () => {
+    const sent = [];
+    const { deps } = setup();
+    deps.reply = async (token, messages) => sent.push(messages);
+    await handleEvent({ ...postback("task_prepare"), postback: { data: "action=done&taskId=task_prepare&date=2026-12-03" } }, deps);
+    assert.equal(sent[0].length, 1);
+});
