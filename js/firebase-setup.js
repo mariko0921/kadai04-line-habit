@@ -7,6 +7,7 @@
 // オプション
 //   --name=呼び方      必須。呼び方まで含める（例：はなこちゃん）。本名は避ける
 //   --child=child_01   子どものID（省略時 child_01）。きょうだいを追加するときは child_02 など
+//   --exam-date=2027-03-01  受験日（タスク一覧の一番下にカウントダウンを出す）。none で消す。省略時は今のまま
 //   --write            これを付けたときだけ書き込む
 //
 // LINE の紐づけはこのスクリプトでは行いません（js/link-code.js の合言葉で登録します）。
@@ -31,9 +32,14 @@ function option(name) {
 const name = option("name");
 const childId = option("child") ?? "child_01";
 const write = process.argv.includes("--write");
+const examDate = option("exam-date");
 
 if (!name) {
     console.error("--name=呼び方 を指定してください（例：--name=はなこちゃん）");
+    process.exit(1);
+}
+if (examDate !== undefined && examDate !== "none" && !/^\d{4}-\d{2}-\d{2}$/.test(examDate)) {
+    console.error("--exam-date は 2027-03-01 の形で指定してください（消すときは none）");
     process.exit(1);
 }
 if (!/^[A-Za-z0-9_-]{1,64}$/.test(childId)) {
@@ -55,6 +61,7 @@ const updates = {
     [`children/${childId}/name`]: name
 };
 // その子のタスクは丸ごと置き換える（ファイルから消したタスクは残らない）
+if (examDate !== undefined) updates[`children/${childId}/examDate`] = examDate === "none" ? null : examDate;
 updates[`tasks/${childId}`] = Object.fromEntries(
     taskList.map((task, index) => [
         task.taskId,

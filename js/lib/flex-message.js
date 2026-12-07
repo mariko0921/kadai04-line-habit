@@ -4,6 +4,7 @@
 
 const { calcProgress } = require("./progress");
 const { COLORS, LABELS, CHEER_MESSAGES } = require("../config/theme");
+const { daysUntil } = require("./date");
 
 // 達成率に合わせた、前向きなひとこと
 function cheerMessage(rate) {
@@ -115,8 +116,33 @@ function taskRows(tasks, dateKey) {
     return rows;
 }
 
+// 受験日までのカウントダウン（受験日が未登録・過ぎた後は何も出さない）
+function countdownRows(examDate, dateKey) {
+    if (!examDate) return [];
+    const days = daysUntil(dateKey, examDate);
+    if (days < 0) return [];
+    const C = LABELS.countdown;
+    const rows = [
+        { type: "separator", margin: "md" },
+        {
+            type: "text",
+            text: days === 0 ? C.examDay : C.days(days),
+            size: "md",
+            weight: "bold",
+            color: COLORS.main,
+            align: "center",
+            margin: "md",
+            wrap: true
+        }
+    ];
+    if (days > 0) {
+        rows.push({ type: "text", text: C.message, size: "xs", color: COLORS.subText, align: "center", margin: "sm", wrap: true });
+    }
+    return rows;
+}
+
 // Flex Message 全体
-// child: { name }, tasks: [{ taskId, category, emoji, title, done }], dateKey: "2026-12-04", dateLabel: "12月4日(木)"
+// child: { name, examDate? }, tasks: [{ taskId, category, emoji, title, done }], dateKey: "2026-12-04", dateLabel: "12月4日(木)"
 function buildTodayTasksMessage({ child, tasks, dateKey, dateLabel }) {
     const { total, done, rate } = calcProgress(tasks);
 
@@ -182,7 +208,8 @@ function buildTodayTasksMessage({ child, tasks, dateKey, dateLabel }) {
                         color: COLORS.text,
                         align: "center",
                         wrap: true
-                    }
+                    },
+                    ...countdownRows(child.examDate, dateKey)
                 ]
             }
         }

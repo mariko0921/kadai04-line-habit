@@ -35,4 +35,11 @@ function yesterdayKey(date = new Date()) {
     return addDays(todayKey(date), -1);
 }
 
-module.exports = { todayKey, todayLabel, addDays, yesterdayKey };
+// "2026-12-07" から "2027-03-01" まであと何日か（同じ日なら 0、過ぎていればマイナス）
+function daysUntil(fromKey, toKey) {
+    const from = Date.parse(`${fromKey}T00:00:00Z`);
+    const to = Date.parse(`${toKey}T00:00:00Z`);
+    return Math.round((to - from) / (24 * 60 * 60 * 1000));
+}
+
+module.exports = { todayKey, todayLabel, addDays, yesterdayKey, daysUntil };

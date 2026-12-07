@@ -4,7 +4,7 @@
 // handle-event.js は中身が Firebase かメモリかを気にせずに使えます。
 //
 // データの形
-//   children/{childId}                 { name, lineUserId }       name は呼び方まで含める
+//   children/{childId}                 { name, lineUserId, examDate }  name は呼び方まで含める。examDate は受験日（カウントダウン用・省略可）
 //   lineUsers/{lineUserId}             childId                    LINE ユーザーID → 子ども の早見表
 //   tasks/{childId}/{taskId}           { title, emoji, category, photo, order }  photo: true は写真で報告するタスク
 //   records/{childId}/{date}/{taskId}  { doneAt }                 完了時刻（1タスク1件だけ）
@@ -157,7 +157,8 @@ function createFirebaseDirectory(db) {
             const childId = (await db.ref(`lineUsers/${lineUserId}`).once("value")).val();
             if (!childId) return null;
             const child = (await db.ref(`children/${childId}`).once("value")).val();
-            return child ? { childId, name: child.name } : null;
+            if (!child) return null;
+            return { childId, name: child.name, ...(child.examDate ? { examDate: child.examDate } : {}) };
         },
         // その子のタスクを表示順に並べて返す
         async listTasks(childId) {

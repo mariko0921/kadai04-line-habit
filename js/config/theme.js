@@ -19,6 +19,13 @@ const LABELS = {
     doneMark: "✅ できた",
     displayText: title => `「${title}」できた！`,
     photoMark: "📷", // 写真で報告するタスクの印（タスク名の後ろに付く）
+    // タスク一覧の一番下に出す、受験日までのカウントダウン（受験日は DB の children/{childId}/examDate）
+    countdown: {
+        days: days => `📅 本番受験日まで あと ${days}日`,
+        message: "一日一日の積み重ねが力になるよ🌸",
+        examDay: "🌸 今日は本番！いってらっしゃい"
+        // 受験日を過ぎたら表示しない
+    },
     // 「できた！」ボタンを受け取ったときの返信（STEP 3）
     reply: {
         recorded: task => `${task.emoji}「${task.title}」できたね！受け取ったよ✨`,
