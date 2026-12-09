@@ -27,3 +27,6 @@ js/data/tasks.local.js
 
 # 開発用の説明（ローカルのみ・GitHub に公開しない）
 README.dev.md
+
+# 子どもごとのタスク（例：js/data/tasks.child_02.local.js）。同じ理由で非公開
+js/data/tasks.*.local.js

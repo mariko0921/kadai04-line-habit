@@ -11,18 +11,15 @@
 //   --write            これを付けたときだけ書き込む
 //
 // LINE の紐づけはこのスクリプトでは行いません（js/link-code.js の合言葉で登録します）。
-// タスクの内容は js/data/tasks.local.js（Git 管理外）から登録します。
-// そのファイルが無いときは js/data/sample-tasks.js（公開用サンプル）を使います。
+// タスクの内容は次の順に探して、最初に見つかったファイルから登録します（js/data/load-tasks.js）。
+//   1. js/data/tasks.{子どものID}.local.js  その子専用（例：tasks.child_02.local.js。Git 管理外）
+//   2. js/data/tasks.local.js               みんな共通（Git 管理外）
+//   3. js/data/sample-tasks.js              公開用サンプル
 // 何度実行しても、最新の内容に置き換わるだけです。完了の記録（records）は消えません。
 //   - タスク：ファイルにあるものだけになる（ファイルから消したタスクはDBからも消える）
 //   - 登録済みの LINE の紐づけ・保護者の登録はそのまま残る
 
-const fs = require("node:fs");
-const path = require("node:path");
-
-const LOCAL_TASKS = path.join(__dirname, "data", "tasks.local.js");
-const useLocal = fs.existsSync(LOCAL_TASKS);
-const taskList = useLocal ? require(LOCAL_TASKS).tasks : require("./data/sample-tasks").sampleTasks;
+const { loadTasks } = require("./data/load-tasks");
 
 function option(name) {
     const arg = process.argv.find(a => a.startsWith(`--${name}=`));
@@ -46,6 +43,7 @@ if (!/^[A-Za-z0-9_-]{1,64}$/.test(childId)) {
     console.error("--child は英数字・_・- で指定してください（例：child_01）");
     process.exit(1);
 }
+const { tasks: taskList, source: taskSource } = loadTasks(childId);
 const badTask = taskList.find(t => !/^[A-Za-z0-9_-]{1,64}$/.test(t.taskId ?? ""));
 if (badTask) {
     console.error(`taskId は英数字・_・- で指定してください: ${badTask.title}`);
@@ -69,7 +67,7 @@ updates[`tasks/${childId}`] = Object.fromEntries(
     ])
 );
 
-console.log(`タスクの読み込み元: ${useLocal ? "js/data/tasks.local.js（非公開）" : "js/data/sample-tasks.js（サンプル）"}`);
+console.log(`タスクの読み込み元: ${taskSource}`);
 console.log(write ? "次の内容を書き込みます:" : "（確認のみ・まだ書き込みません）書き込む予定の内容:");
 for (const [path, value] of Object.entries(updates)) {
     if (path.startsWith("tasks/")) {
