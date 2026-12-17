@@ -3,9 +3,11 @@
 // 使い方
 //   node --env-file=.env js/firebase-setup.js --name=はなこちゃん          → 書き込む内容を表示するだけ（書き込まない）
 //   node --env-file=.env js/firebase-setup.js --name=はなこちゃん --write  → 実際に書き込む
+//   node --env-file=.env js/firebase-setup.js --child=child_01 --write    → 名前は今のまま、タスクだけ更新
 //
 // オプション
-//   --name=呼び方      必須。呼び方まで含める（例：はなこちゃん）。本名は避ける
+//   --name=呼び方      初めて登録する子だけ必須。呼び方まで含める（例：はなこちゃん）。本名は避ける
+//                      省略すると、今登録されている名前をそのまま使う。変わるときは確認画面に「今 → 新」と出る
 //   --child=child_01   子どものID（省略時 child_01）。きょうだいを追加するときは child_02 など
 //   --exam-date=2027-03-01  受験日（タスク一覧の一番下にカウントダウンを出す）。none で消す。省略時は今のまま
 //   --write            これを付けたときだけ書き込む
@@ -31,8 +33,8 @@ const childId = option("child") ?? "child_01";
 const write = process.argv.includes("--write");
 const examDate = option("exam-date");
 
-if (!name) {
-    console.error("--name=呼び方 を指定してください（例：--name=はなこちゃん）");
+if (name === "") {
+    console.error("--name= のあとに呼び方を書いてください（例：--name=はなこちゃん）。名前を変えないときは --name ごと省略します");
     process.exit(1);
 }
 if (examDate !== undefined && examDate !== "none" && !/^\d{4}-\d{2}-\d{2}$/.test(examDate)) {
@@ -54,36 +56,46 @@ if (new Set(taskList.map(t => t.taskId)).size !== taskList.length) {
     process.exit(1);
 }
 
-// まとめて書き込む内容（パス → 値）。update で一度に書き込むので、途中で失敗しても中途半端にならない
-const updates = {
-    [`children/${childId}/name`]: name
-};
-// その子のタスクは丸ごと置き換える（ファイルから消したタスクは残らない）
-if (examDate !== undefined) updates[`children/${childId}/examDate`] = examDate === "none" ? null : examDate;
-updates[`tasks/${childId}`] = Object.fromEntries(
+// その子のタスク（丸ごと置き換える。ファイルから消したタスクは残らない）
+const taskEntries = Object.fromEntries(
     taskList.map((task, index) => [
         task.taskId,
         { title: task.title, emoji: task.emoji, category: task.category ?? null, photo: task.photo === true || null, order: index + 1 }
     ])
 );
 
-console.log(`タスクの読み込み元: ${taskSource}`);
-console.log(write ? "次の内容を書き込みます:" : "（確認のみ・まだ書き込みません）書き込む予定の内容:");
-for (const [path, value] of Object.entries(updates)) {
-    if (path.startsWith("tasks/")) {
-        console.log(`  ${path} = （丸ごと置き換え）`);
-        for (const [taskId, task] of Object.entries(value)) console.log(`    ${task.order}. [${task.category ?? "-"}] ${task.emoji} ${task.title}${task.photo ? " 📷" : ""}`);
-        continue;
-    }
-    console.log(`  ${path} = ${JSON.stringify(value)}`);
+// 今の値と新しい値を「今 → 新」の形で見せる（変わらないときはそう書く）
+function describeChange(label, current, next) {
+    if (next === undefined || next === current) return `  ${label}：${current ?? "（なし）"}（今のまま）`;
+    return `  ${label}：${current ?? "（なし）"} → ${next ?? "（なし）"}（変わります）`;
 }
 
 const { getDb } = require("./firebase/admin");
 const db = getDb();
 
 async function main() {
-    const linked = (await db.ref(`children/${childId}/lineUserId`).once("value")).val();
-    console.log(`  （LINE の紐づけ：${linked ? "登録済み・そのまま" : "まだ。js/link-code.js の合言葉で登録してください"}）`);
+    // 今 DB に登録されている内容を先に読む（名前を省略したとき・変わるときの表示に使う）
+    const current = (await db.ref(`children/${childId}`).once("value")).val() ?? {};
+    if (name === undefined && !current.name) {
+        throw new Error(`${childId} はまだ名前が登録されていません。初めて登録するときは --name=呼び方 を付けてください（例：--name=はなこちゃん）`);
+    }
+    const nextExamDate = examDate === undefined ? undefined : examDate === "none" ? null : examDate;
+
+    // まとめて書き込む内容（パス → 値）。update で一度に書き込むので、途中で失敗しても中途半端にならない
+    // 名前・受験日は、変わるときだけ書き込む
+    const updates = {};
+    if (name !== undefined && name !== current.name) updates[`children/${childId}/name`] = name;
+    if (nextExamDate !== undefined && nextExamDate !== (current.examDate ?? null)) updates[`children/${childId}/examDate`] = nextExamDate;
+    updates[`tasks/${childId}`] = taskEntries;
+
+    console.log(`タスクの読み込み元: ${taskSource}`);
+    console.log(write ? "次の内容を書き込みます:" : "（確認のみ・まだ書き込みません）書き込む予定の内容:");
+    console.log(`  子ども：${childId}`);
+    console.log(describeChange("名前", current.name, name));
+    console.log(describeChange("受験日", current.examDate, nextExamDate));
+    console.log(`  タスク（丸ごと置き換え）：`);
+    for (const task of Object.values(taskEntries)) console.log(`    ${task.order}. [${task.category ?? "-"}] ${task.emoji} ${task.title}${task.photo ? " 📷" : ""}`);
+    console.log(`  （LINE の紐づけ：${current.lineUserId ? "登録済み・そのまま" : "まだ。js/link-code.js の合言葉で登録してください"}）`);
 
     if (!write) {
         console.log("\n問題なければ、最後に --write を付けて実行すると書き込みます。");
